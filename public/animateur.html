@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Animateur – Nuage de mots</title>
+<style>
+:root{--fg:#f3f1ff;--muted:#a9a4c9;--accent:#8b5cf6;--accent2:#6d3df0;--glass:rgba(24,20,52,.58);--line:rgba(180,170,255,.22);--danger:#e5484d}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.4;
+background:radial-gradient(1200px 700px at 20% 10%,#2a1d63 0%,transparent 60%),radial-gradient(900px 600px at 85% 90%,#0f3a5c 0%,transparent 55%),linear-gradient(180deg,#070817 0%,#0c0f2b 55%,#120d33 100%);
+background-attachment:fixed;overflow-x:hidden}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+main{position:relative;z-index:1;max-width:1000px;margin:0 auto;padding:22px 16px calc(130px + env(safe-area-inset-bottom,0px))}
+header{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:clamp(1.15rem,3.2vw,1.7rem);margin:0;font-weight:700;max-width:760px;text-shadow:0 2px 18px rgba(139,92,246,.45)}
+.pill{display:inline-flex;align-items:center;gap:8px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:700;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px #4ade80;animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.stage{background:var(--glass);border:1px solid var(--line);border-radius:22px;padding:22px;min-height:52vh;display:flex;flex-direction:column;justify-content:center;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.wait{text-align:center;color:var(--muted)}
+.wait b{display:block;font-size:1.05rem;color:var(--fg);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.chip{background:rgba(139,92,246,.18);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:1.05rem;animation:pop .35s ease both}
+#cloud{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;justify-content:center;padding:6px}
+#cloud span{font-weight:800;line-height:1.1;text-shadow:0 0 22px currentColor;animation:pop .6s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pop{from{opacity:0;transform:scale(.6) translateY(10px)}to{opacity:1;transform:none}}
+.tips{margin-top:14px;text-align:center;color:var(--muted);font-size:.85rem}
+kbd{background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-family:inherit;font-size:.8rem}
+.bar{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;justify-content:center;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));pointer-events:none}
+.bar-in{pointer-events:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:rgba(14,12,36,.82);border:1px solid var(--line);border-radius:22px;padding:10px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 40px rgba(0,0,0,.5)}
+button{font:inherit;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--fg);border-radius:14px;padding:13px 18px;min-height:52px;cursor:pointer;transition:transform .12s,background .15s}
+button:hover{background:rgba(255,255,255,.14)}
+button:active{transform:scale(.97)}
+button svg{width:20px;height:20px;flex:none}
+button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;font-size:1.1rem;padding:13px 28px;box-shadow:0 6px 24px rgba(109,61,240,.55)}
+button.danger.armed{background:var(--danger);border-color:transparent;animation:pulse 1s infinite}
+@media(max-width:560px){button .lbl-opt{display:none}button{padding:13px 16px}}
+.modal{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(4,4,18,.78)}
+.modal[hidden]{display:none}
+.modal-box{background:#fff;color:#14122b;border-radius:24px;padding:26px;text-align:center;max-width:min(92vw,560px);position:relative}
+.modal-box h2{margin:30px 0 14px;font-size:1.25rem}
+.modal-box img{width:min(78vw,400px,60vh);height:auto;display:block;margin:0 auto}
+.modal-box .url{margin:14px 0 0;font-size:.95rem;word-break:break-all;color:#4b4770;font-weight:600}
+.modal-box .err{color:#b42318;font-weight:600;margin:10px 0 0}
+.modal-box button.close{position:absolute;top:10px;right:10px;min-height:44px;padding:8px 14px;background:#eee9ff;color:#2b2060;border:0}
+</style></head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+<header>
+<h1>Comment pourrait-on désigner le comportement du policier dans le film ?</h1>
+<div class="pill"><span class="dot"></span><span id="count">0 mot reçu</span></div>
+</header>
+<section class="stage">
+<div class="wait" id="wait"><b>En attente des réponses…</b>Les mots des participants apparaîtront ici, seulement pour vous.</div>
+<div class="chips" id="chips" hidden></div>
+<div id="cloud" hidden></div>
+</section>
+<p class="tips"><kbd>Espace</kbd> afficher / masquer le nuage · <kbd>Q</kbd> QR code · <kbd>F</kbd> plein écran</p>
+</main>
+<div class="bar"><div class="bar-in">
+<button id="qrbtn" type="button">QR code</button>
+<button id="reveal" type="button" class="primary"><span id="revealLbl">Afficher le nuage</span></button>
+<button id="fs" type="button">Plein écran</button>
+<button id="clear" type="button" class="danger"><span id="clearLbl">Effacer tout</span></button>
+</div></div>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true">
+<div class="modal-box">
+<button class="close" id="mclose" type="button">Fermer ✕</button>
+<h2>Scannez pour participer</h2>
+<img id="qr" alt="QR code participants" hidden>
+<p class="url" id="qrurl"></p>
+<button id="copy" type="button" style="margin:12px auto 0;background:#eee9ff;color:#2b2060;border:0">Copier le lien</button>
+<p class="err" id="qrerr" hidden></p>
+</div>
+</div>
+<script src="/sky.js"></script>
+<script>
+var KEY=new URLSearchParams(location.search).get("cle")||"";
+var colors=["#c4b5fd","#f9a8d4","#7dd3fc","#fde68a","#86efac","#fdba74","#a5b4fc"];
+var $=function(i){return document.getElementById(i);};
+var words=[],revealed=false,lastSig="";
+function counts(){var m={};words.forEach(function(t){m[t]=(m[t]||0)+1;});return m;}
+function render(force){
+var m=counts(),keys=Object.keys(m).sort();
+$("count").textContent=words.length+" mot"+(words.length>1?"s":"")+" reçu"+(words.length>1?"s":"");
+var sig=revealed+"|"+keys.map(function(k){return k+":"+m[k];}).join(",");
+if(!force&&sig===lastSig)return;
+lastSig=sig;
+$("revealLbl").textContent=revealed?"Masquer le nuage":"Afficher le nuage";
+var wait=$("wait"),chips=$("chips"),cloud=$("cloud");
+chips.textContent="";cloud.textContent="";
+if(!keys.length){wait.hidden=false;chips.hidden=true;cloud.hidden=true;
+wait.firstChild.textContent=revealed?"Aucun mot reçu pour l’instant":"En attente des réponses…";return;}
+wait.hidden=true;
+if(!revealed){
+cloud.hidden=true;chips.hidden=false;
+keys.forEach(function(k){var c=document.createElement("span");c.className="chip";c.textContent=m[k]>1?k+" ×"+m[k]:k;chips.appendChild(c);});
+return;
+}
+chips.hidden=true;cloud.hidden=false;
+var max=Math.max.apply(null,keys.map(function(k){return m[k];}));
+var big=Math.min(innerWidth/160,5.2);
+keys.forEach(function(k,i){
+var s=document.createElement("span");s.textContent=k;
+s.style.fontSize=(1.3+(m[k]/max)*big).toFixed(2)+"rem";
+s.style.color=colors[(k.length+i)%colors.length];
+s.style.animationDelay=(i*60)+"ms";
+cloud.appendChild(s);
+});
+}
+async function poll(){
+try{var r=await fetch("/api/mots?cle="+encodeURIComponent(KEY),{cache:"no-store"});
+if(r.ok){var d=await r.json();words=d.mots;render(false);}}catch(e){}
+}
+function toggleReveal(){revealed=!revealed;render(true);}
+var qrUrlObj=null;
+async function openQR(){
+var img=$("qr"),err=$("qrerr");
+$("qrurl").textContent=location.origin+"/";
+img.hidden=true;err.hidden=true;$("modal").hidden=false;
+try{
+var r=await fetch("/qr.png?cle="+encodeURIComponent(KEY),{cache:"no-store"});
+if(!r.ok)throw new Error("HTTP "+r.status);
+var b=await r.blob();
+if(qrUrlObj)URL.revokeObjectURL(qrUrlObj);
+qrUrlObj=URL.createObjectURL(b);
+img.src=qrUrlObj;img.hidden=false;
+}catch(e){
+err.textContent="Impossible de générer le QR code ("+e.message+"). Donnez l’adresse ci-dessus aux participants.";
+err.hidden=false;
+}
+}
+function closeQR(){$("modal").hidden=true;}
+function toggleQR(){$("modal").hidden?openQR():closeQR();}
+var armed=false,timer;
+function disarm(){armed=false;clearTimeout(timer);$("clear").classList.remove("armed");$("clearLbl").textContent="Effacer tout";}
+async function clearAll(){
+if(!armed){armed=true;$("clear").classList.add("armed");$("clearLbl").textContent="Confirmer ?";timer=setTimeout(disarm,4000);return;}
+disarm();
+try{await fetch("/api/mots?cle="+encodeURIComponent(KEY),{method:"DELETE"});}catch(e){}
+lastSig="";poll();
+}
+function toggleFS(){
+if(!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(function(){});
+else if(document.exitFullscreen)document.exitFullscreen();
+}
+if(!document.documentElement.requestFullscreen)$("fs").hidden=true;
+$("reveal").onclick=toggleReveal;
+$("qrbtn").onclick=toggleQR;
+$("mclose").onclick=closeQR;
+$("copy").onclick=function(){var u=$("qrurl").textContent;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){$("copy").textContent="Lien copié ✓";setTimeout(function(){$("copy").textContent="Copier le lien";},2000);}).catch(function(){$("copy").textContent="Copie impossible";});};
+$("modal").addEventListener("click",function(e){if(e.target===$("modal"))closeQR();});
+$("clear").onclick=clearAll;
+$("fs").onclick=toggleFS;
+document.addEventListener("keydown",function(e){
+if(e.ctrlKey||e.metaKey||e.altKey)return;
+var k=e.key.toLowerCase();
+if(k==="escape"){closeQR();disarm();}
+else if(k===" "){e.preventDefault();toggleReveal();}
+else if(k==="q")toggleQR();
+else if(k==="f")toggleFS();
+});
+poll();setInterval(poll,2000);
+</script></body></html>
